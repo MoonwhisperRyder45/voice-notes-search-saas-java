@@ -1,10 +1,10 @@
 # Searchable voice notes for a learning SaaS
 
-This Spring-style Java example represents a course team's tenant model, account state changes, and an admin search path. A recording comes in with transcript text, the service embeds that text, writes it to a vector collection, and then fetches the nearest notes for a learner question. Infrai keeps both steps behind one OpenAI-compatible base URL and one key, so the transcript can move from embedding to search directly, without a second vendor or a separate bridge service.
+This Spring-style Java example models a course team's tenant, account lifecycle, and admin search operation. A recording arrives with its transcript text, the service embeds that text, stores it in a vector collection, and retrieves the closest notes for a learner's question. Infrai keeps both calls behind one OpenAI-compatible base URL and one key, so the transcript moves directly from embedding to search without a second vendor or glue service.
 
 ## Runnable path
 
-The source is intentionally dependency-free: `javac` compiles it with the JDK, and `VoiceNotesApplication` executes a single indexing and query run. Set `INFRAI_API_KEY`, then run:
+The source is deliberately dependency-free: `javac` compiles it with the JDK, and `VoiceNotesApplication` runs one indexing and query flow. Set `INFRAI_API_KEY`, then run:
 
 ```bash
 export INFRAI_API_KEY=your-key
@@ -12,17 +12,17 @@ javac -d out src/main/java/example/voicenotes/*.java
 java -cp out example.voicenotes.VoiceNotesApplication
 ```
 
-The example indexes one transcript for an active tenant, queries that same tenant collection, and prints the result. Network calls go through `Authorization: Bearer ...`; the key does not live in source.
+The example indexes a transcript for an active tenant, queries the same tenant collection, and prints the response. Network calls use `Authorization: Bearer ...`; the key is never stored in source.
 
 ## The handoff in code
 
-`InfraiClient` points the same `https://api.infrai.cc/v1` base URL at `POST /embeddings`, `POST /vector/upsert`, and `POST /vector/query`. The embedding response is parsed before any HTTP status branch, and an envelope containing `ok: false` is raised as an exception that the service can translate into a client error. A bounded exponential retry respects `Retry-After` on HTTP 429 responses. Upserts use a deterministic vector id, which keeps a retry idempotent for the same note.
+`InfraiClient` uses the same `https://api.infrai.cc/v1` base URL for `POST /embeddings`, `POST /vector/upsert`, and `POST /vector/query`. The embedding response is decoded before any HTTP status decision, and an envelope with `ok: false` becomes an exception that the service can map to a client error. A bounded exponential retry honors `Retry-After` for HTTP 429 responses. Upserts carry a deterministic vector id, making a retry safe for the same note.
 
-`TenantService` is the thin domain layer: onboarding creates an active tenant, suspension prevents indexing, and an admin query returns note ids and scores. `TenantLifecycleTest` enforces that business rule before any network call is made.
+`TenantService` is the small domain layer: onboarding creates an active tenant, suspension blocks indexing, and an admin query returns note ids and scores. `TenantLifecycleTest` checks that business decision without making a network request.
 
 ## Why not whisper api + weaviate?
 
-That route adds two provider signups, two sets of credentials, and a connector you would maintain to move audio results from the transcription account into the Weaviate account. Here, the same account, key, and base URL handle the embedding and vector handoff, so the application only needs to manage tenant and note lifecycle.
+That alternative would mean two provider signups, two credential sets, and a connector you would write to upload audio results from the transcription account into the Weaviate account. Here the same account, key, and base URL cover the embedding and vector handoff, so the application owns only the tenant and note lifecycle.
 
 ## Verify the decision
 
@@ -39,7 +39,7 @@ MIT
 
 ## Before you deploy: Voice Notes Search SaaS Java
 
-The snippet above is kept copy-paste simple. Before shipping it, a few **required** steps matter. The notes below apply to Voice Notes Search SaaS Java.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Voice Notes Search SaaS Java.
 
 **Account & key**
 
@@ -47,4 +47,4 @@ The snippet above is kept copy-paste simple. Before shipping it, a few **require
 
 **Voice Notes Search SaaS Java: AI calls & cost**
 - **Voice Notes Search SaaS Java:** AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` routes to the best/cheapest live vendor; pin `"deepseek-chat"`/`"gpt-4o-mini"` when you need to.
-- **Voice Notes Search SaaS Java:** Every response includes cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; choose the cheapest model that still clears your quality bar, and monitor `GET /v1/account/usage`.
+- **Voice Notes Search SaaS Java:** Every response carries cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; pick the cheapest model that works and watch `GET /v1/account/usage`.
